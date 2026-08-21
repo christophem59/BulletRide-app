@@ -788,7 +788,10 @@ function renderMonthView() {
     mid.className = "mv-mid";
     const head = document.createElement("div");
     head.className = "mv-row-head";
-    head.innerHTML = `<strong>${WEEKDAYS_SHORT[wd]} ${d}</strong> · ${cat ? cat.label : "Note"}`;
+    const strong = document.createElement("strong");
+    strong.textContent = `${WEEKDAYS_SHORT[wd]} ${d}`;
+    // cat.label est saisi par l'utilisateur : nœud texte (jamais innerHTML) pour éviter l'XSS.
+    head.append(strong, document.createTextNode(` · ${cat ? cat.label : "Note"}`));
     mid.appendChild(head);
     if (e.note) {
       const note = document.createElement("div");
