@@ -5,6 +5,13 @@
  * Vanilla JS PWA, données stockées localement (localStorage).
  * ------------------------------------------------------------------ */
 
+/* Version de l'app, affichée au pied de la modale de synchronisation.
+   À INCRÉMENTER EN MÊME TEMPS que CACHE_NAME dans sw.js : le shell est mis en cache par
+   un service worker écrit à la main, donc sans bump du cache le nouveau code n'atteint
+   jamais les téléphones. La ligne « à propos » affiche AUSSI le cache réellement actif,
+   précisément pour que toute dérive entre les deux se voie au lieu de rester invisible. */
+const APP_VERSION = "1.1.0";
+
 const STORAGE_DAYS = "bulletride:days";       // { "YYYY-MM-DD": { cat, note, km, u } }
 const STORAGE_CATS = "bulletride:categories"; // [ { id, label, color } ]
 const STORAGE_TOMBS = "bulletride:tombstones"; // { "YYYY-MM-DD": u }  (suppressions)
@@ -1329,6 +1336,21 @@ function setSyncStatus(kind, ts, msg) {
   }
 }
 
+/** Version déclarée + shell réellement en cache, pour diagnostiquer « ai-je la
+ *  dernière version ? » sans avoir à ouvrir les outils de développement. */
+async function renderAbout() {
+  const el = document.getElementById("about-line");
+  if (!el) return;
+  let shell = "non installé";
+  try {
+    const keys = await caches.keys();
+    shell = keys.find((k) => k.startsWith("bulletride-shell-")) || "non installé";
+  } catch {
+    shell = "indisponible";
+  }
+  el.textContent = `BulletRide ${APP_VERSION} · shell ${shell}`;
+}
+
 function renderSyncModal() {
   const cfg = getSyncConfig();
   const connected = !!cfg;
@@ -1347,6 +1369,7 @@ function renderSyncModal() {
 
 function openSyncModal() {
   renderSyncModal();
+  void renderAbout();
   el.syncOverlay.classList.remove("hidden");
 }
 

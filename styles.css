@@ -702,3 +702,14 @@ body {
 .btn-primary { background: var(--accent); color: var(--on-accent); font-weight: 700; border-color: var(--accent); }
 .btn-ghost { background: none; color: var(--text-dim); }
 .modal-actions { display: flex; justify-content: space-between; gap: 10px; margin-top: 18px; }
+
+/* Ligne « à propos » au pied de la modale de synchro : discrète, centrée, monospace
+   pour que le nom du cache reste lisible. */
+.about-line {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border, rgba(128, 128, 128, 0.25));
+  text-align: center;
+  font-size: 12px;
+  opacity: 0.7;
+}

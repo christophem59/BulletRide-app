@@ -3,7 +3,12 @@
 <head>
 <meta charset="UTF-8" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.github.com; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'" />
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<!-- user-scalable=no / maximum-scale=1 : bloque le zoom par pincement et le double tap,
+     pour éviter les zooms accidentels en cours de saisie. Deux réserves assumées :
+      - régression d'accessibilité (WCAG 1.4.4 attend un agrandissement jusqu'à 200 %),
+        acceptable sur une app privée à utilisateurs connus ;
+      - iOS Safari ignore user-scalable=no depuis iOS 10 : ne vaut que sur Android. -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
 <meta name="theme-color" content="#141414" />
 <title>BulletRide</title>
 <link rel="manifest" href="manifest.json" />
@@ -178,6 +183,8 @@
         <button id="btn-sync-now" class="btn-primary">Synchroniser maintenant</button>
       </div>
     </div>
+
+    <p id="about-line" class="hint about-line"></p>
   </div>
 </div>
 
