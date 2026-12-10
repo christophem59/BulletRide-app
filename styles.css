@@ -8,6 +8,7 @@
   --text-dim: #8a5a3f;
   --empty-cell: #E4D6B4;
   --accent: #6E2233;
+  --accent-hi: #C2772B;
   --on-accent: #F3ECD6;
   --topbar-bg: rgba(241, 231, 204, 0.92);
   --dot: rgba(74, 20, 32, 0.16);
@@ -27,6 +28,7 @@
     --text-dim: #b3a08f;
     --empty-cell: #2C241E;
     --accent: #8A2740;
+    --accent-hi: #E6A647;
     --on-accent: #F3ECD6;
     --topbar-bg: rgba(23, 17, 15, 0.92);
     --dot: rgba(239, 231, 208, 0.09);
@@ -41,6 +43,7 @@
   --text-dim: #b3a08f;
   --empty-cell: #2C241E;
   --accent: #8A2740;
+  --accent-hi: #E6A647;
   --on-accent: #F3ECD6;
   --topbar-bg: rgba(23, 17, 15, 0.92);
   --dot: rgba(239, 231, 208, 0.09);
@@ -300,6 +303,7 @@ body {
   min-height: 2px;
 }
 .mc-bar.empty { background: var(--empty-cell); }
+.mc-bar.best { background: var(--accent-hi); }
 .mc-label { font-size: 0.62rem; color: var(--text-dim); margin-top: 4px; }
 
 /* Bilan annuel */

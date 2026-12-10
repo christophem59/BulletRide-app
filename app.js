@@ -10,7 +10,7 @@
    un service worker écrit à la main, donc sans bump du cache le nouveau code n'atteint
    jamais les téléphones. La ligne « à propos » affiche AUSSI le cache réellement actif,
    précisément pour que toute dérive entre les deux se voie au lieu de rester invisible. */
-const APP_VERSION = "1.2.0";
+const APP_VERSION = "1.2.1";
 
 const STORAGE_DAYS = "bulletride:days";       // { "YYYY-MM-DD": { cat, note, km, u } }
 const STORAGE_CATS = "bulletride:categories"; // [ { id, label, color } ]
@@ -465,6 +465,7 @@ function renderStatsExtra({ total, byMonth, byWeekday }) {
     bar.className = "mc-bar";
     bar.style.height = maxMonth ? `${Math.round((byMonth[m] / maxMonth) * 100)}%` : "0%";
     if (byMonth[m] === 0) bar.classList.add("empty");
+    else if (byMonth[m] === maxMonth) bar.classList.add("best"); // meilleure valeur en accent
     barWrap.appendChild(bar);
 
     const lbl = document.createElement("span");
@@ -669,6 +670,7 @@ function renderBilan() {
     bar.className = "mc-bar";
     bar.style.height = s.maxMonth ? `${Math.round((s.byMonth[m] / s.maxMonth) * 100)}%` : "0%";
     if (s.byMonth[m] === 0) bar.classList.add("empty");
+    else if (s.byMonth[m] === s.maxMonth) bar.classList.add("best"); // meilleure valeur en accent
     barWrap.appendChild(bar);
     const lbl = document.createElement("span");
     lbl.className = "mc-label";
