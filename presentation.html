@@ -13,7 +13,7 @@
     --paper:#F1E7CC; --paper-2:#F8F2DF; --card:#FBF6E7;
     --ink:#48141F; --accent:#6E2233; --on-accent:#F5EEDA;
     --muted:#8a6a4a; --line:rgba(74,20,32,.16); --dot:rgba(74,20,32,.14);
-    --empty:#E4D6B4;
+    --empty:#E4D6B4; --accent-hi:#C2772B;
     --c-travail:#ff6b35; --c-solo:#f72585; --c-helene:#c3b997; --c-tnt:#e24b4a;
     --maxw:940px;
   }
@@ -22,14 +22,14 @@
       --paper:#17110F; --paper-2:#1E1712; --card:#241C17;
       --ink:#EFE7D0; --accent:#9c2d46; --on-accent:#F5EEDA;
       --muted:#b3a08f; --line:rgba(239,231,208,.13); --dot:rgba(239,231,208,.08);
-      --empty:#2C241E;
+      --empty:#2C241E; --accent-hi:#E6A647;
     }
   }
   :root[data-theme="dark"]{
     --paper:#17110F; --paper-2:#1E1712; --card:#241C17;
     --ink:#EFE7D0; --accent:#9c2d46; --on-accent:#F5EEDA;
     --muted:#b3a08f; --line:rgba(239,231,208,.13); --dot:rgba(239,231,208,.08);
-    --empty:#2C241E;
+    --empty:#2C241E; --accent-hi:#E6A647;
   }
   .br{
     background:var(--paper);
@@ -196,8 +196,48 @@
           <span class="chip"><span class="dot" style="background:var(--c-tnt)"></span>Ride avec les TN'T <b>16</b></span>
           <span class="chip"><span class="dot" style="background:var(--c-helene)"></span>Ride avec Hélène <b>4</b></span>
         </div>
-        <p class="br-p" style="margin:4px 0 4px;">Meilleur mois : <b style="color:var(--ink)">février</b> (20) · Jour préféré : <b style="color:var(--ink)">vendredi</b></p>
+        <p class="br-p" style="margin:4px 0 4px;">Meilleur mois : <b style="color:var(--ink)">juillet</b> (21) · Jour préféré : <b style="color:var(--ink)">vendredi</b></p>
         <div class="bars" id="bars"></div>
+      </div>
+    </section>
+
+    <section class="blk">
+      <p class="eyebrow">Nouveau</p>
+      <h2 class="br-h">Ton année en une carte — à partager</h2>
+      <div class="grid2" style="margin-top:16px; align-items:start;">
+        <div>
+          <h3 class="br-h">Le bilan de l'année</h3>
+          <p class="br-p" style="margin-bottom:16px;">Un écran récap d'un coup d'œil : jours roulés et % de l'année, kilomètres et temps en selle (avec les moyennes par sortie), meilleur(s) mois, répartition par catégorie et le rythme mois par mois. Tout est calculé tout seul, rien à ressaisir.</p>
+          <h3 class="br-h">Une carte souvenir</h3>
+          <p class="br-p">Un bouton, et ton année devient une jolie carte à envoyer à tes potes — façon « rétro de l'année ». Comme celle-ci 👉</p>
+        </div>
+        <div style="background:#5A1A2A; border:1px solid #5A1A2A; color:#F1E7CC; border-radius:18px; padding:22px;">
+          <div style="font-size:11px; letter-spacing:.15em; text-transform:uppercase; color:#E3C4B4;">BulletRide</div>
+          <div style="font-size:21px; font-weight:800; line-height:1.15; margin:3px 0 16px;">Mon année moto 2026</div>
+          <div style="font-size:12px; color:#E3C4B4;">J'ai roulé</div>
+          <div style="font-size:46px; font-weight:800; line-height:1;">118</div>
+          <div style="font-size:12px; color:#E3C4B4; margin-bottom:16px;">jours cette année</div>
+          <div style="display:flex; gap:10px; margin-bottom:16px;">
+            <div style="flex:1; background:#6E2535; border-radius:12px; padding:10px 12px;"><div style="font-size:19px; font-weight:800;">4 970</div><div style="font-size:11px; color:#E3C4B4;">kilomètres</div></div>
+            <div style="flex:1; background:#6E2535; border-radius:12px; padding:10px 12px;"><div style="font-size:19px; font-weight:800;">106 h</div><div style="font-size:11px; color:#E3C4B4;">en selle</div></div>
+          </div>
+          <div style="font-size:12px; color:#E3C4B4; margin-bottom:7px;">Mes catégories</div>
+          <div style="display:flex; height:11px; border-radius:6px; overflow:hidden; margin-bottom:8px;">
+            <div style="width:59%; background:var(--c-travail)"></div>
+            <div style="width:24%; background:var(--c-solo)"></div>
+            <div style="width:14%; background:var(--c-tnt)"></div>
+            <div style="width:3%; background:var(--c-helene)"></div>
+          </div>
+          <div style="font-size:11px; color:#E3C4B4; display:flex; gap:12px; flex-wrap:wrap;">
+            <span><span style="color:var(--c-travail)">●</span> Trajet 59%</span>
+            <span><span style="color:var(--c-solo)">●</span> Solo 24%</span>
+            <span><span style="color:var(--c-tnt)">●</span> TN'T 14%</span>
+          </div>
+          <div style="background:#6E2535; border-radius:12px; padding:10px 12px; margin-top:14px;">
+            <div style="font-size:11px; color:#E3C4B4;">Meilleur mois</div>
+            <div style="font-size:15px; font-weight:800;">Juillet · 21 jours au guidon</div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -269,6 +309,7 @@
         <span class="feat">🔒 Tes données restent sur ton tel</span>
         <span class="feat">🌗 Thème clair ou sombre</span>
         <span class="feat">🎨 Tes catégories, tes couleurs</span>
+        <span class="feat">📊 Bilan de l'année + carte à partager</span>
         <span class="feat">🆓 Gratuit, sans pub, sans compte</span>
       </div>
     </section>
@@ -307,7 +348,7 @@
     if(bars){months.forEach(function(m,i){
       var c=document.createElement('div'); c.className='bar-c';
       var w=document.createElement('div'); w.className='bar-w';
-      var b=document.createElement('div'); b.className='bar'; b.style.height=(vals[i]?Math.round(vals[i]/max*100):0)+'%'; if(!vals[i])b.style.opacity=.25;
+      var b=document.createElement('div'); b.className='bar'; b.style.height=(vals[i]?Math.round(vals[i]/max*100):0)+'%'; if(!vals[i])b.style.opacity=.25; if(vals[i]===max)b.style.background='var(--accent-hi)';
       w.appendChild(b);
       var l=document.createElement('div'); l.className='bar-l'; l.textContent=m;
       c.appendChild(w); c.appendChild(l); bars.appendChild(c);
