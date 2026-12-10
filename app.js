@@ -10,7 +10,7 @@
    un service worker écrit à la main, donc sans bump du cache le nouveau code n'atteint
    jamais les téléphones. La ligne « à propos » affiche AUSSI le cache réellement actif,
    précisément pour que toute dérive entre les deux se voie au lieu de rester invisible. */
-const APP_VERSION = "1.1.0";
+const APP_VERSION = "1.2.0";
 
 const STORAGE_DAYS = "bulletride:days";       // { "YYYY-MM-DD": { cat, note, km, u } }
 const STORAGE_CATS = "bulletride:categories"; // [ { id, label, color } ]
@@ -212,6 +212,11 @@ const el = {
   grid: document.getElementById("year-grid"),
   legend: document.getElementById("legend"),
   yearSections: [...document.querySelectorAll(".year-only")],
+  bilanBtn: document.getElementById("btn-bilan"),
+  bilanView: document.getElementById("bilan-view"),
+  bilanBack: document.getElementById("bilan-back"),
+  bilanTitle: document.getElementById("bilan-title"),
+  bilanBody: document.getElementById("bilan-body"),
   monthView: document.getElementById("month-view"),
   mvBack: document.getElementById("mv-back"),
   mvPrev: document.getElementById("mv-prev"),
@@ -259,11 +264,15 @@ const el = {
 
 function render() {
   const monthView = state.view === "month";
-  el.yearSections.forEach((s) => s.classList.toggle("hidden", monthView));
+  const bilanView = state.view === "bilan";
+  el.yearSections.forEach((s) => s.classList.toggle("hidden", monthView || bilanView));
   el.monthView.classList.toggle("hidden", !monthView);
+  el.bilanView.classList.toggle("hidden", !bilanView);
 
   if (monthView) {
     renderMonthView();
+  } else if (bilanView) {
+    renderBilan();
   } else {
     el.yearLabel.textContent = state.year;
     renderGrid();
@@ -483,6 +492,420 @@ function renderLegend() {
     frag.appendChild(item);
   }
   el.legend.replaceChildren(frag);
+}
+
+/* --------------------------- Bilan annuel --------------------------- */
+
+// Agrège toutes les données d'une année. Base commune de l'écran Bilan et de
+// la carte « Wrapped ».
+function computeYearStats(year) {
+  const prefix = `${year}-`;
+  const counts = {};            // jours par catégorie
+  const kmByCat = {};           // km par catégorie
+  const byMonth = new Array(12).fill(0);
+  const kmByMonth = new Array(12).fill(0);
+  const byWeekday = new Array(7).fill(0);
+  let total = 0, totalKm = 0, totalMin = 0;
+  const dates = [];
+
+  for (const [key, entry] of Object.entries(state.days)) {
+    if (!key.startsWith(prefix)) continue;
+    const catId = entry && entry.cat;
+    if (!categoryById(catId)) continue; // seuls les jours "de moto" comptent
+    counts[catId] = (counts[catId] || 0) + 1;
+    total++;
+    const km = entry.km > 0 ? entry.km : 0;
+    const min = entry.min > 0 ? entry.min : 0;
+    totalKm += km;
+    totalMin += min;
+    kmByCat[catId] = (kmByCat[catId] || 0) + km;
+    const [y, m, d] = key.split("-").map(Number);
+    byMonth[m - 1]++;
+    kmByMonth[m - 1] += km;
+    byWeekday[weekdayMondayFirst(y, m - 1, d)]++;
+    dates.push(key);
+  }
+  dates.sort();
+
+  const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+  const daysInYear = leap ? 366 : 365;
+
+  // Catégories ordonnées par nombre de jours décroissant (jours > 0).
+  const catOrder = state.categories
+    .filter((c) => (counts[c.id] || 0) > 0)
+    .sort((a, b) => (counts[b.id] || 0) - (counts[a.id] || 0));
+
+  const maxMonth = Math.max(0, ...byMonth);
+  const bestMonthIdx = maxMonth > 0 ? byMonth.indexOf(maxMonth) : -1;
+
+  return {
+    year, total, totalKm, totalMin, counts, kmByCat,
+    byMonth, kmByMonth, byWeekday, daysInYear, catOrder,
+    maxMonth, bestMonthIdx,
+    pctYear: Math.round((total / daysInYear) * 100),
+    avgKm: total ? Math.round(totalKm / total) : 0,
+    avgMin: total ? Math.round(totalMin / total) : 0,
+  };
+}
+
+function metricCard(label, value, sub) {
+  const card = document.createElement("div");
+  card.className = "bilan-card";
+  const l = document.createElement("div");
+  l.className = "bc-label";
+  l.textContent = label;
+  const v = document.createElement("div");
+  v.className = "bc-value";
+  v.textContent = value;
+  const s = document.createElement("div");
+  s.className = "bc-sub";
+  s.textContent = sub;
+  card.append(l, v, s);
+  return card;
+}
+
+function renderBilan() {
+  const s = computeYearStats(state.year);
+  el.bilanTitle.textContent = `Bilan ${state.year}`;
+
+  // État vide : pas encore de sortie cette année-là.
+  if (s.total === 0) {
+    const wrap = document.createElement("div");
+    wrap.className = "bilan-empty";
+    const imgInk = document.createElement("img");
+    imgInk.src = "chagrin-ink.png?v=1";
+    imgInk.alt = "";
+    imgInk.className = "t-ink";
+    const imgCream = document.createElement("img");
+    imgCream.src = "chagrin-cream.png?v=1";
+    imgCream.alt = "";
+    imgCream.className = "t-cream";
+    const p = document.createElement("p");
+    p.textContent = `Pas encore de sortie en ${state.year}.`;
+    wrap.append(imgInk, imgCream, p);
+    el.bilanBody.replaceChildren(wrap);
+    return;
+  }
+
+  const frag = document.createDocumentFragment();
+
+  // --- Cartes chiffres clés ---
+  const cards = document.createElement("div");
+  cards.className = "bilan-cards";
+  cards.appendChild(metricCard(
+    "Jours roulés", String(s.total), `${s.pctYear} % de l'année`
+  ));
+  cards.appendChild(metricCard(
+    "Kilomètres",
+    s.totalKm > 0 ? Math.round(s.totalKm).toLocaleString("fr-FR") : "—",
+    s.totalKm > 0 ? `${s.avgKm} km / sortie` : "non renseigné"
+  ));
+  cards.appendChild(metricCard(
+    "Temps en selle",
+    s.totalMin > 0 ? formatDuration(s.totalMin) : "—",
+    s.totalMin > 0 ? `${formatDuration(s.avgMin)} / sortie` : "non renseigné"
+  ));
+  if (s.bestMonthIdx >= 0) {
+    const kmBest = Math.round(s.kmByMonth[s.bestMonthIdx]);
+    const sub = kmBest > 0
+      ? `${s.maxMonth} jour${s.maxMonth > 1 ? "s" : ""} · ${kmBest.toLocaleString("fr-FR")} km`
+      : `${s.maxMonth} jour${s.maxMonth > 1 ? "s" : ""}`;
+    const label = MONTHS[s.bestMonthIdx];
+    cards.appendChild(metricCard(
+      "Meilleur mois", label.charAt(0).toUpperCase() + label.slice(1), sub
+    ));
+  }
+  frag.appendChild(cards);
+
+  // --- Par catégorie ---
+  const maxCatCount = Math.max(...s.catOrder.map((c) => s.counts[c.id] || 0));
+  const catSection = document.createElement("div");
+  catSection.className = "bilan-section";
+  const catTitle = document.createElement("h3");
+  catTitle.textContent = "Par catégorie";
+  catSection.appendChild(catTitle);
+  for (const cat of s.catOrder) {
+    const n = s.counts[cat.id] || 0;
+    const km = Math.round(s.kmByCat[cat.id] || 0);
+    const row = document.createElement("div");
+    row.className = "bilan-cat";
+    const head = document.createElement("div");
+    head.className = "bilan-cat-head";
+    const name = document.createElement("span");
+    name.textContent = cat.label; // saisi par l'utilisateur -> textContent (anti-XSS)
+    const sub = document.createElement("span");
+    sub.className = "bc-sub2";
+    sub.textContent = km > 0
+      ? `${n} j · ${km.toLocaleString("fr-FR")} km`
+      : `${n} j`;
+    head.append(name, sub);
+    const track = document.createElement("div");
+    track.className = "bilan-cat-track";
+    const fill = document.createElement("div");
+    fill.className = "bilan-cat-fill";
+    fill.style.width = `${Math.round((n / maxCatCount) * 100)}%`;
+    fill.style.background = cat.color;
+    track.appendChild(fill);
+    row.append(head, track);
+    catSection.appendChild(row);
+  }
+  frag.appendChild(catSection);
+
+  // --- Par mois (réutilise le mini-graphe) ---
+  const monthSection = document.createElement("div");
+  monthSection.className = "bilan-section";
+  const mTitle = document.createElement("h3");
+  mTitle.textContent = "Par mois";
+  monthSection.appendChild(mTitle);
+  const chart = document.createElement("div");
+  chart.className = "month-chart";
+  for (let m = 0; m < 12; m++) {
+    const col = document.createElement("div");
+    col.className = "mc-col";
+    col.title = `${MONTHS[m]} : ${s.byMonth[m]}`;
+    const barWrap = document.createElement("div");
+    barWrap.className = "mc-bar-wrap";
+    const bar = document.createElement("div");
+    bar.className = "mc-bar";
+    bar.style.height = s.maxMonth ? `${Math.round((s.byMonth[m] / s.maxMonth) * 100)}%` : "0%";
+    if (s.byMonth[m] === 0) bar.classList.add("empty");
+    barWrap.appendChild(bar);
+    const lbl = document.createElement("span");
+    lbl.className = "mc-label";
+    lbl.textContent = MONTHS[m].charAt(0).toUpperCase();
+    col.append(barWrap, lbl);
+    chart.appendChild(col);
+  }
+  monthSection.appendChild(chart);
+  frag.appendChild(monthSection);
+
+  // --- Partage de la carte Wrapped ---
+  const share = document.createElement("button");
+  share.className = "btn-primary bilan-share";
+  share.textContent = "📊 Partager ma carte";
+  share.addEventListener("click", () => shareWrapped(share));
+  frag.appendChild(share);
+
+  el.bilanBody.replaceChildren(frag);
+}
+
+function openBilan() {
+  state.view = "bilan";
+  render();
+  window.scrollTo(0, 0);
+}
+
+el.bilanBtn.addEventListener("click", openBilan);
+el.bilanBack.addEventListener("click", backToYear);
+
+/* --------------------------- Carte « Wrapped » partageable --------------------------- *
+ * Identité graphique FIXE (bordeaux + crème + logo crème), indépendante du
+ * thème actif : une carte souvenir toujours lisible. Dessinée sur un <canvas>
+ * (pas de lib externe : la CSP interdit les scripts hors origine) puis
+ * partagée via l'API Web Share (fichier image), avec repli en téléchargement.
+ */
+
+const WRAP = {
+  bg: "#5A1A2A",
+  box: "#6E2535",
+  cream: "#F1E7CC",
+  dim: "#E3C4B4",
+  foot: "#C98B93",
+  font: "system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+};
+
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = src;
+  });
+}
+
+function roundRectPath(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+async function renderWrappedBlob(s) {
+  const W = 1080, H = 1620, pad = 80, innerW = W - pad * 2;
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = WRAP.bg;
+  ctx.fillRect(0, 0, W, H);
+  ctx.textBaseline = "top";
+
+  let y = 110;
+
+  // Logo (wordmark crème) ou repli texte.
+  try {
+    const logo = await loadImage("titre-cream.png?v=1");
+    const lw = 380;
+    const lh = lw * (logo.naturalHeight / logo.naturalWidth);
+    ctx.drawImage(logo, pad, y, lw, lh);
+    y += lh + 60;
+  } catch {
+    ctx.fillStyle = WRAP.cream;
+    ctx.font = `700 60px ${WRAP.font}`;
+    ctx.fillText("BulletRide", pad, y);
+    y += 120;
+  }
+
+  // Titre.
+  ctx.fillStyle = WRAP.cream;
+  ctx.font = `600 58px ${WRAP.font}`;
+  ctx.fillText("Mon année moto", pad, y);
+  y += 70;
+  ctx.fillText(String(s.year), pad, y);
+  y += 118;
+
+  // Nombre héros.
+  ctx.fillStyle = WRAP.dim;
+  ctx.font = `400 36px ${WRAP.font}`;
+  ctx.fillText("J'ai roulé", pad, y);
+  y += 54;
+  ctx.fillStyle = WRAP.cream;
+  ctx.font = `700 150px ${WRAP.font}`;
+  ctx.fillText(String(s.total), pad, y);
+  y += 168;
+  ctx.fillStyle = WRAP.dim;
+  ctx.font = `400 36px ${WRAP.font}`;
+  ctx.fillText("jours cette année", pad, y);
+  y += 96;
+
+  // Deux encarts : km / temps.
+  const gap = 24, boxW = (innerW - gap) / 2, boxH = 150;
+  const boxes = [
+    [s.totalKm > 0 ? Math.round(s.totalKm).toLocaleString("fr-FR") : "—", "kilomètres"],
+    [s.totalMin > 0 ? formatDuration(s.totalMin) : "—", "en selle"],
+  ];
+  boxes.forEach(([val, lab], i) => {
+    const bx = pad + i * (boxW + gap);
+    ctx.fillStyle = WRAP.box;
+    roundRectPath(ctx, bx, y, boxW, boxH, 24);
+    ctx.fill();
+    ctx.fillStyle = WRAP.cream;
+    ctx.font = `700 54px ${WRAP.font}`;
+    ctx.fillText(val, bx + 28, y + 34);
+    ctx.fillStyle = WRAP.dim;
+    ctx.font = `400 28px ${WRAP.font}`;
+    ctx.fillText(lab, bx + 28, y + 100);
+  });
+  y += boxH + 60;
+
+  // Catégories : barre empilée + légende (couleurs réelles des catégories).
+  if (s.catOrder.length) {
+    ctx.fillStyle = WRAP.dim;
+    ctx.font = `400 30px ${WRAP.font}`;
+    ctx.fillText("Mes catégories", pad, y);
+    y += 50;
+
+    const barH = 26;
+    const totalDays = s.catOrder.reduce((a, c) => a + (s.counts[c.id] || 0), 0);
+    ctx.save();
+    roundRectPath(ctx, pad, y, innerW, barH, 13);
+    ctx.clip();
+    let x = pad;
+    for (const cat of s.catOrder) {
+      const w = (s.counts[cat.id] / totalDays) * innerW;
+      ctx.fillStyle = cat.color;
+      ctx.fillRect(x, y, Math.ceil(w) + 1, barH);
+      x += w;
+    }
+    ctx.restore();
+    y += barH + 34;
+
+    // Légende (jusqu'à 3 catégories principales).
+    let lx = pad;
+    ctx.font = `400 28px ${WRAP.font}`;
+    for (const cat of s.catOrder.slice(0, 3)) {
+      const pct = Math.round((s.counts[cat.id] / totalDays) * 100);
+      ctx.fillStyle = cat.color;
+      ctx.beginPath();
+      ctx.arc(lx + 9, y + 15, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = WRAP.dim;
+      const text = `${cat.label} ${pct}%`;
+      ctx.fillText(text, lx + 28, y);
+      lx += 28 + ctx.measureText(text).width + 36;
+    }
+    y += 70;
+  }
+
+  // Meilleur mois.
+  if (s.bestMonthIdx >= 0) {
+    const label = MONTHS[s.bestMonthIdx];
+    const mName = label.charAt(0).toUpperCase() + label.slice(1);
+    ctx.fillStyle = WRAP.box;
+    roundRectPath(ctx, pad, y, innerW, 130, 24);
+    ctx.fill();
+    ctx.fillStyle = WRAP.dim;
+    ctx.font = `400 28px ${WRAP.font}`;
+    ctx.fillText("Meilleur mois", pad + 28, y + 26);
+    ctx.fillStyle = WRAP.cream;
+    ctx.font = `600 42px ${WRAP.font}`;
+    ctx.fillText(`${mName} · ${s.maxMonth} jour${s.maxMonth > 1 ? "s" : ""} au guidon`, pad + 28, y + 66);
+  }
+
+  // Pied de page.
+  ctx.fillStyle = WRAP.foot;
+  ctx.font = `400 26px ${WRAP.font}`;
+  ctx.textAlign = "center";
+  ctx.fillText("christophem59.github.io/BulletRide-app", W / 2, H - 76);
+  ctx.textAlign = "left";
+
+  return new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+}
+
+async function shareWrapped(btn) {
+  const s = computeYearStats(state.year);
+  if (s.total === 0) {
+    toast("Pas encore de sortie à partager");
+    return;
+  }
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "Création de la carte…";
+  }
+  try {
+    const blob = await renderWrappedBlob(s);
+    const file = new File([blob], `bulletride-${s.year}.png`, { type: "image/png" });
+
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: `Mon année moto ${s.year}` });
+        return;
+      } catch (e) {
+        if (e && e.name === "AbortError") return; // annulé par l'utilisateur
+        // sinon on retombe sur le téléchargement
+      }
+    }
+    // Repli : téléchargement de l'image.
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = file.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    toast("Carte enregistrée");
+  } catch {
+    toast("Impossible de générer la carte");
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "📊 Partager ma carte";
+    }
+  }
 }
 
 /* --------------------------- Interaction jour --------------------------- */
