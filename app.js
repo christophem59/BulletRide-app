@@ -10,7 +10,7 @@
    un service worker écrit à la main, donc sans bump du cache le nouveau code n'atteint
    jamais les téléphones. La ligne « à propos » affiche AUSSI le cache réellement actif,
    précisément pour que toute dérive entre les deux se voie au lieu de rester invisible. */
-const APP_VERSION = "1.2.1";
+const APP_VERSION = "1.2.2";
 
 const STORAGE_DAYS = "bulletride:days";       // { "YYYY-MM-DD": { cat, note, km, u } }
 const STORAGE_CATS = "bulletride:categories"; // [ { id, label, color } ]
@@ -428,14 +428,41 @@ function formatDuration(min) {
   return `${m} min`;
 }
 
+// Majuscule initiale (les noms de mois/jours sont stockés en minuscule).
+function capFirst(s) {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+// Énumération française : "a", "a et b", "a, b et c".
+function joinFr(arr) {
+  if (arr.length <= 1) return arr.join("");
+  return arr.slice(0, -1).join(", ") + " et " + arr[arr.length - 1];
+}
+
+// Mois atteignant la valeur maximale (gère les ex-aequo). Renvoie { max, idxs }.
+function bestMonths(byMonth) {
+  const max = Math.max(0, ...byMonth);
+  const idxs = [];
+  if (max > 0) byMonth.forEach((v, i) => { if (v === max) idxs.push(i); });
+  return { max, idxs };
+}
+
+// Libellé « meilleur(s) mois » prêt à afficher, en précisant les ex-aequo.
+// short:true pour une forme compacte (carte / canvas).
+function bestMonthsLabel(idxs, short) {
+  const names = idxs.map((i) => capFirst(MONTHS[i]));
+  if (idxs.length === 1) return names[0];
+  if (idxs.length <= 3) return joinFr(names);
+  return `${idxs.length} mois ex æquo`;
+}
+
 function renderStatsExtra({ total, byMonth, byWeekday }) {
   if (total === 0) {
     el.statsExtra.replaceChildren();
     return;
   }
 
-  const maxMonth = Math.max(...byMonth);
-  const bestMonthIdx = byMonth.indexOf(maxMonth);
+  const { max: maxMonth, idxs: bestIdxs } = bestMonths(byMonth);
   const bestWeekdayIdx = byWeekday.indexOf(Math.max(...byWeekday));
 
   const wrap = document.createElement("div");
@@ -445,7 +472,11 @@ function renderStatsExtra({ total, byMonth, byWeekday }) {
   const summary = document.createElement("div");
   summary.className = "stats-summary";
   const best = document.createElement("span");
-  best.innerHTML = `Meilleur mois : <strong>${MONTHS[bestMonthIdx]}</strong> (${maxMonth})`;
+  best.append(document.createTextNode(bestIdxs.length > 1 ? "Meilleurs mois : " : "Meilleur mois : "));
+  const bestStrong = document.createElement("strong");
+  bestStrong.style.textTransform = "none"; // capitalisation gérée en JS (connecteurs en minuscule)
+  bestStrong.textContent = bestMonthsLabel(bestIdxs);
+  best.append(bestStrong, document.createTextNode(` (${maxMonth})`));
   const fav = document.createElement("span");
   fav.innerHTML = `Jour préféré : <strong>${WEEKDAYS_FULL[bestWeekdayIdx]}</strong>`;
   summary.append(best, fav);
@@ -536,13 +567,12 @@ function computeYearStats(year) {
     .filter((c) => (counts[c.id] || 0) > 0)
     .sort((a, b) => (counts[b.id] || 0) - (counts[a.id] || 0));
 
-  const maxMonth = Math.max(0, ...byMonth);
-  const bestMonthIdx = maxMonth > 0 ? byMonth.indexOf(maxMonth) : -1;
+  const { max: maxMonth, idxs: bestIdxs } = bestMonths(byMonth);
 
   return {
     year, total, totalKm, totalMin, counts, kmByCat,
     byMonth, kmByMonth, byWeekday, daysInYear, catOrder,
-    maxMonth, bestMonthIdx,
+    maxMonth, bestIdxs,
     pctYear: Math.round((total / daysInYear) * 100),
     avgKm: total ? Math.round(totalKm / total) : 0,
     avgMin: total ? Math.round(totalMin / total) : 0,
@@ -606,15 +636,22 @@ function renderBilan() {
     s.totalMin > 0 ? formatDuration(s.totalMin) : "—",
     s.totalMin > 0 ? `${formatDuration(s.avgMin)} / sortie` : "non renseigné"
   ));
-  if (s.bestMonthIdx >= 0) {
-    const kmBest = Math.round(s.kmByMonth[s.bestMonthIdx]);
-    const sub = kmBest > 0
-      ? `${s.maxMonth} jour${s.maxMonth > 1 ? "s" : ""} · ${kmBest.toLocaleString("fr-FR")} km`
-      : `${s.maxMonth} jour${s.maxMonth > 1 ? "s" : ""}`;
-    const label = MONTHS[s.bestMonthIdx];
-    cards.appendChild(metricCard(
-      "Meilleur mois", label.charAt(0).toUpperCase() + label.slice(1), sub
-    ));
+  if (s.bestIdxs.length > 0) {
+    const label = s.bestIdxs.length > 1 ? "Meilleurs mois" : "Meilleur mois";
+    let value, sub;
+    if (s.bestIdxs.length === 1) {
+      const i = s.bestIdxs[0];
+      const kmBest = Math.round(s.kmByMonth[i]);
+      value = capFirst(MONTHS[i]);
+      sub = kmBest > 0
+        ? `${s.maxMonth} jour${s.maxMonth > 1 ? "s" : ""} · ${kmBest.toLocaleString("fr-FR")} km`
+        : `${s.maxMonth} jour${s.maxMonth > 1 ? "s" : ""}`;
+    } else {
+      // Ex-aequo : plusieurs mois à la même valeur max (km variable -> on l'omet).
+      value = bestMonthsLabel(s.bestIdxs);
+      sub = `${s.maxMonth} jours chacun`;
+    }
+    cards.appendChild(metricCard(label, value, sub));
   }
   frag.appendChild(cards);
 
@@ -842,19 +879,21 @@ async function renderWrappedBlob(s) {
     y += 70;
   }
 
-  // Meilleur mois.
-  if (s.bestMonthIdx >= 0) {
-    const label = MONTHS[s.bestMonthIdx];
-    const mName = label.charAt(0).toUpperCase() + label.slice(1);
+  // Meilleur(s) mois.
+  if (s.bestIdxs.length > 0) {
+    const many = s.bestIdxs.length > 1;
+    const line = many
+      ? `${bestMonthsLabel(s.bestIdxs)} · ${s.maxMonth} j chacun`
+      : `${capFirst(MONTHS[s.bestIdxs[0]])} · ${s.maxMonth} jour${s.maxMonth > 1 ? "s" : ""} au guidon`;
     ctx.fillStyle = WRAP.box;
     roundRectPath(ctx, pad, y, innerW, 130, 24);
     ctx.fill();
     ctx.fillStyle = WRAP.dim;
     ctx.font = `400 28px ${WRAP.font}`;
-    ctx.fillText("Meilleur mois", pad + 28, y + 26);
+    ctx.fillText(many ? "Meilleurs mois" : "Meilleur mois", pad + 28, y + 26);
     ctx.fillStyle = WRAP.cream;
     ctx.font = `600 42px ${WRAP.font}`;
-    ctx.fillText(`${mName} · ${s.maxMonth} jour${s.maxMonth > 1 ? "s" : ""} au guidon`, pad + 28, y + 66);
+    ctx.fillText(line, pad + 28, y + 66);
   }
 
   // Pied de page.
