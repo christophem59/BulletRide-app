@@ -1,6 +1,6 @@
 # Backlog — BulletRide
 
-_Dernière mise à jour : 2026-08-03_
+_Dernière mise à jour : 2026-12-10_
 
 ## En cours de traitement
 
@@ -33,6 +33,7 @@ Rien actuellement.
 
 ## Fait récemment
 
+- Bilan annuel + carte « Wrapped » partageable (v1.2.0) : bouton **📊 Bilan** sur la barre d'année (contextuel à l'année affichée) qui ouvre un écran plein écran (même mécanique que la vue mensuelle). Calculé sur les données réelles de l'année : jours roulés + % de l'année, km + moyenne/sortie, temps en selle + moyenne/sortie, meilleur mois, répartition par catégorie (jours + km, couleurs réelles) et mini-graphe par mois. Suit le thème clair/sombre de l'app ; état vide (illustration motard, pas de partage) pour une année sans sortie. Depuis le bilan, bouton **« Partager ma carte »** : carte verticale « Wrapped » à **identité graphique fixe** (fond bordeaux, texte + logo crème, indépendante du thème), dessinée sur un `<canvas>` (pas de lib externe → compatible CSP `script-src 'self'`), partagée via l'API Web Share (fichier image) avec repli en téléchargement. Idée de récap de fin d'année arrivée en approche du changement d'année ; aucune manip nécessaire au passage 2026→2027 (année non mémorisée, données clées par `AAAA-MM-JJ`, stats par année).
 - État vide des mois : l'illustration moto (redondante avec le filigrane de fond) est remplacée par une illustration dédiée « motard chagrin » (buste géométrique triste), détourée en 2 teintes selon le thème (bordeaux clair / crème sombre), sans le texte « CHAGRIN ». Bascule clair/sombre en bouton poussoir type iOS (☀️/🌙 avec pouce coulissant) dans l'app et la présentation.
 - Refonte graphique globale (identité bordeaux / crème / carnet à points) : deux thèmes **clair (papier crème, encre bordeaux)** et **sombre (anthracite chaud, tracés crème + accents bordeaux)** via variables CSS, avec **bascule clair/sombre** (bouton ☀️/🌙, défaut selon l'appareil, choix mémorisé, `meta theme-color` synchronisé). Fond en texture « carnet à points » ; **image de titre** (badge « BulletRide ») dans le bandeau à la place du texte + ancienne icône (détourée en 2 teintes selon le thème) ; **wordmark en filigrane** en fond, tronqué ~50 % collé à gauche ; illustration moto d'état vide déclinée bordeaux (clair) / crème (sombre). Boutons principaux en bordeaux. Filigrane moto à 20 % d'opacité (bordeaux sur crème, crème sur sombre). Assets détourés via PIL (seuillage + suppression des composantes connexes pour retirer les points du papier). Favicon (chef) inchangée. **Validé sur navigateur et mobile, icônes OK.**
 - Picto moto (illustration) : image `picto moto.jpeg` détourée via PIL (tracé recoloré crème, fond crème + points supprimés, recadrée) → `moto.png` (crème sur transparent, rend sur fond sombre). Utilisée en hero sous le bandeau (vue annuelle) et en illustration d'état vide « Aucune sortie ce mois-ci » (vue mensuelle). Source hors repo (`~/Downloads/BulletRide/`).
